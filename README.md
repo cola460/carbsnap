@@ -1,115 +1,13 @@
-# CarbSnap — углеводы по фото
+# CarbSnap
 
-Минимальное Android-приложение с одной функцией: фотографируешь еду или упаковку — получаешь **только углеводы**: число, диапазон и разбивку по компонентам. Без калорий, БЖУ и лишних экранов.
+CarbSnap estimates carbohydrates from a photo or a short text description.
 
-## Как это работает
+Take a photo of a meal or a nutrition label, or type what you ate. The app returns only the estimated carbohydrate amount: total grams, a realistic range, confidence, and a breakdown by component. It does not count calories, protein, or fat.
 
-1. Встроенная камера снимает без экрана подтверждения: после затвора фото сразу уходит на расчёт.
-2. Или ты фотографируешь еду, или описываешь еду словами — без фото.
-3. Модель разбивает блюдо на компоненты, оценивает веса и считает углеводы. Если видна этикетка — читает цифры с неё.
-4. Ответ приходит в строгом JSON: `total_carbs_g`, диапазон, уверенность, список компонентов.
-5. Ключ вводится в настройках и хранится в `EncryptedSharedPreferences`. В APK он не вшит.
+- Camera and text input
+- Several photos and descriptions can be combined into one estimate
+- Local history of recent estimates
+- Dark and light themes that follow the system setting
+- The API key is stored only on the device
 
-## Быстрый старт
-
-1. Возьми готовый APK из папки `dist/` и перекинь на телефон.
-2. Открой файл на телефоне, разреши установку из неизвестного источника.
-3. Открой приложение. При первом запуске появятся настройки — вставь API-ключ и нажми «Сохранить».
-4. Нажми «Сфотографировать» и разреши камеру. После затвора подтверждения нет: фото сразу уходит на расчёт. Или опиши еду в строке и нажми «Посчитать».
-
-## API-ключ
-
-Ключ вводится в настройках приложения и хранится только на телефоне в зашифрованном виде. В APK он не вшит.
-
-## Сборка APK через GitHub Actions (без Android Studio)
-
-1. Создай на GitHub пустой репозиторий (можно приватный).
-2. Залей туда папку проекта `carbsnap` (или содержимое `dist/CarbSnap-source.zip`).
-3. Открой вкладку **Actions** → **Build and Release APK** → **Run workflow**.
-4. Через пару минут скачай артефакт `carbsnap-debug-apk` — внутри `app-debug.apk`.
-5. Для релиза создай тег `v1.20` (или `v1.20.1`) и запушь его. Workflow соберёт **подписанный release APK**, проверит подпись и приложит файл `CarbSnap-1.20.apk` к GitHub Release.
-
-## Автообновление через GitHub Releases + Obtainium
-
-1. Release keystore уже создан в `/home/cola/carbsnap-release/` (вне репозитория). Внутри:
-   - `carbsnap-release.jks` — сам ключ;
-   - `keystore.properties` — пароли и alias;
-   - `KEYSTORE_BASE64.txt` — ключ в base64 для GitHub Secrets;
-   - `README.txt` — какие секреты куда вставлять.
-
-   **Не коммить эту папку. Сделай резервную копию.** Если потерять keystore, обновления поверх установленных версий станут невозможны.
-
-2. В GitHub: **Settings → Secrets and variables → Actions → New repository secret**. Добавь:
-   - `KEYSTORE_BASE64` — содержимое `KEYSTORE_BASE64.txt`;
-   - `KEYSTORE_PASSWORD` — `storePassword` из `keystore.properties`;
-   - `KEY_ALIAS` — `carbsnap`;
-   - `KEY_PASSWORD` — `keyPassword` из `keystore.properties`.
-
-3. Запушь тег вида `v1.20`. Workflow:
-   - считает `versionName=1.20`, `versionCode=12000`;
-   - собирает `assembleRelease`;
-   - подписывает release-ключом;
-   - прикладывает `CarbSnap-1.20.apk` к релизу.
-
-4. Друзья:
-   - ставят **Obtainium** (с GitHub Releases или F-Droid);
-   - добавляют ссылку на репозиторий, например `https://github.com/USER/REPO`;
-   - разрешают Obtainium установку неизвестных приложений;
-   - дальше Obtainium сам проверяет новые релизы и предлагает обновление.
-
-5. **Первый переход.** Если у друга уже стоит debug-подписанная версия, её нужно один раз удалить: release-подпись другая, обновление поверх не встанет. После установки первого release-APK следующие версии обновляются нормально.
-
-Формат версий: `vX.Y` → `versionCode = X*10000 + Y*100`, `vX.Y.Z` → `+ Z`. Каждый новый релиз должен иметь тег с большей версией.
-
-## Локальная сборка
-
-Нужны JDK 17 и Android SDK 35.
-
-```bash
-cd carbsnap
-./gradlew :app:assembleDebug
-# APK: app/build/outputs/apk/debug/app-debug.apk
-```
-
-Либо просто открой папку в Android Studio и нажми Run.
-
-## Дизайн
-
-- Тёмная и светлая темы в языке Gemini: почти чёрный или мягкий лавандово-белый фон, крупный заголовок, поле ввода и заметная кнопка фото. Без градиентных обводок. Тема автоматически следует системной настройке телефона.
-- Живой aurora-фон: в тёмной теме глубокий фиолетово-синий, в светлой — мягкий лавандово-голубой. Пятна двигаются по экрану, вращается цветное свечение, добавлены shimmer и зерно. Рисуется кодом, без видео.
-- Палитра Google AI: `#5B4BD6`, `#1A73E8`, `#9B72CB`, `#D96570`. Градиент остался только на шкале диапазона.
-- Камера внутри приложения на `LifecycleCameraController`: превью и кнопки разнесены, после затвора нет подтверждения.
-- Текст можно вводить прямо в большом промпте на главной.
-- «Добавить ещё» открывает выбор: добавить фото или описать словами. Все фото и описания сессии уходят в модель одним запросом и считаются вместе. «Заново» возвращает на главную и сбрасывает цепочку.
-- История последних проверок хранится на телефоне. Цепочка из нескольких фото — одна запись истории.
-
-## Что важно знать
-
-- **Точность.** Упаковка с этикеткой — почти 100%. Простые продукты — ±15–25%. Сложные блюда — ±30–50%, поэтому приложение всегда показывает диапазон.
-- **Не для инсулина.** Это оценка, а не медицинский расчёт. Дозу по фото не считай.
-- **Приватность.** Фото уходят сервису распознавания. Ключ хранится только на телефоне.
-- **Сеть.** Нужен интернет.
-- **Разрешения.** `INTERNET` и `CAMERA` (плюс служебное self-permission AndroidX). Камера встроенная, фото никуда не сохраняется, кроме кэша приложения.
-
-## Структура
-
-```
-app/src/main/java/com/carbsnap/app/
-  MainActivity.kt     — навигация и разрешение камеры
-  HomeScreen.kt       — поле ввода, кнопка фото, отправка текста
-  CameraScreen.kt     — CameraX без подтверждения
-  PermissionScreen.kt — запрос доступа к камере
-  LoadingScreen.kt    — ожидание и отмена
-  ResultScreen.kt     — цифра, шкала, компоненты
-  SettingsScreen.kt   — ввод API-ключа
-  ErrorScreen.kt      — ошибка и повтор
-  AuroraBackground.kt — живой фиолетово-синий фон
-  GeminiClient.kt     — запросы к API, схема JSON и промпты
-  MainViewModel.kt    — состояние и отмена запроса
-  SettingsStore.kt    — хранение API-ключа
-  HistoryStore.kt     — история проверок на телефоне
-  Theme.kt            — тёмная палитра
-.github/workflows/build.yml — сборка APK
-```
-
-Дизайн-аудит: skills `unslop-anything`, `unslop-ui`, `ui-ux-pro-max`, `frontend-design`, `improve-animations`.
+Built with Kotlin and Jetpack Compose for Android.
