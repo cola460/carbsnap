@@ -89,6 +89,7 @@ private fun CarbSnapContent(vm: MainViewModel) {
             ?.sortedByDescending { it.lastModified() }
             ?.drop(20)
             ?.forEach { it.delete() }
+        vm.translateHistoryIfNeeded()
     }
 
     val requestCamera = rememberLauncherForActivityResult(
@@ -193,7 +194,16 @@ private fun CarbSnapContent(vm: MainViewModel) {
                 onSettings = { showSettings = true },
                 history = vm.history,
                 onHistoryClick = { vm.openHistory(it) },
-                onClearHistory = { vm.clearHistory() }
+                onClearHistory = { vm.clearHistory() },
+                historyTranslating = vm.historyTranslating,
+                historyTranslationFailed = vm.historyTranslationFailed,
+                onRetryHistoryTranslation = {
+                    if (vm.hasApiKey()) {
+                        vm.translateHistoryIfNeeded()
+                    } else {
+                        showSettings = true
+                    }
+                }
             )
         }
     }

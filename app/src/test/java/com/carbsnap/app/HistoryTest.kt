@@ -89,4 +89,50 @@ class HistoryTest {
 
         assertEquals("Овсянка, 250 г", entry.title(RussianStrings))
     }
+
+    @Test
+    fun oldRussianHistoryIsDetectedAsRussian() {
+        val entry = HistoryEntry(
+            id = "old-ru",
+            createdAt = 1_733_574_000_000,
+            result = CarbResult(
+                items = listOf(CarbItem("Батончик", 60.0, 37.0)),
+                totalCarbsG = 37.0,
+                note = "Прочитана этикетка"
+            )
+        )
+
+        assertEquals("ru", entry.effectiveLanguage())
+        assertEquals(true, entry.hasTranslatableContent())
+    }
+
+    @Test
+    fun englishHistoryIsDetectedAsEnglish() {
+        val entry = HistoryEntry(
+            id = "old-en",
+            createdAt = 1_733_574_000_000,
+            result = CarbResult(
+                items = listOf(CarbItem("Chocolate bar", 60.0, 37.0)),
+                totalCarbsG = 37.0,
+                note = "Label read"
+            )
+        )
+
+        assertEquals("en", entry.effectiveLanguage())
+    }
+
+    @Test
+    fun storedLanguageWinsOverGuess() {
+        val entry = HistoryEntry(
+            id = "lang",
+            createdAt = 1_733_574_000_000,
+            result = CarbResult(
+                items = listOf(CarbItem("Chocolate bar", 60.0, 37.0)),
+                totalCarbsG = 37.0
+            ),
+            language = "ru"
+        )
+
+        assertEquals("ru", entry.effectiveLanguage())
+    }
 }

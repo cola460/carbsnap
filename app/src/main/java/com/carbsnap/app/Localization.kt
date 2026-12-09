@@ -26,6 +26,21 @@ fun AppLanguage.resolve(): Language = when (this) {
     AppLanguage.ENGLISH -> Language.ENGLISH
 }
 
+val Language.code: String
+    get() = when (this) {
+        Language.RUSSIAN -> "ru"
+        Language.ENGLISH -> "en"
+    }
+
+val Language.englishName: String
+    get() = when (this) {
+        Language.RUSSIAN -> "Russian"
+        Language.ENGLISH -> "English"
+    }
+
+fun languageFromCode(code: String): Language =
+    if (code == "en") Language.ENGLISH else Language.RUSSIAN
+
 interface Strings {
     val language: Language
 
@@ -38,6 +53,7 @@ interface Strings {
     val home: String
     val clear: String
     val history: String
+    val historyTranslating: String
 
     val headline: String
     val inputPlaceholder: String
@@ -131,6 +147,7 @@ object RussianStrings : Strings {
     override val home = "На главную"
     override val clear = "Очистить"
     override val history = "История"
+    override val historyTranslating = "Перевожу историю…"
 
     override val headline = "Сколько углеводов?"
     override val inputPlaceholder = "Опиши, что съел"
@@ -229,6 +246,7 @@ object EnglishStrings : Strings {
     override val home = "Home"
     override val clear = "Clear"
     override val history = "History"
+    override val historyTranslating = "Translating history…"
 
     override val headline = "How many carbs?"
     override val inputPlaceholder = "Describe what you ate"

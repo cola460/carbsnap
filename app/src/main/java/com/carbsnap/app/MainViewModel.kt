@@ -40,8 +40,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val settings = SettingsStore(app)
     private val client = GeminiClient()
     private val historyStore = HistoryStore(app)
+    private val historyTranslator = HistoryTranslator()
     private var requestJob: Job? = null
+    private var translationJob: Job? = null
     private var currentHistoryId: String? = null
+    private var currentHistoryViewId: String? = null
     private var stateBeforeRequest: UiState? = null
     private var historyIdBeforeRequest: String? = null
 
@@ -50,6 +53,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     var history by mutableStateOf(historyStore.load())
         private set
+
+    var historyTranslating by mutableStateOf(false)
+        private set
+
+    var historyTranslationFailed by mutableStateOf(false)
+        private set
+
+    private var translationTarget: Language? = null
 
     val apiKey: String get() = settings.apiKey()
 
@@ -64,6 +75,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         appLanguage = value
         settings.appLanguage = value
         state = state.copy(error = null)
+        translateHistoryIfNeeded()
     }
 
     fun saveApiKey(key: String) {
@@ -71,6 +83,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (state.lastText == null && state.lastPhotoUri == null) {
             state = state.copy(error = null)
         }
+        translateHistoryIfNeeded()
     }
 
     fun analyze(uri: Uri, append: Boolean = false) {
@@ -121,6 +134,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         block: suspend () -> CarbResult
     ) {
         val joinedText = texts.joinToString("\n").ifBlank { null }
+        val requestLanguage = language
+        currentHistoryViewId = null
         if (state.result != null) {
             stateBeforeRequest = state
             historyIdBeforeRequest = currentHistoryId
@@ -143,7 +158,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 state = state.copy(loading = false, result = result)
                 stateBeforeRequest = null
                 historyIdBeforeRequest = null
-                recordHistory(result, photos.size, joinedText)
+                recordHistory(result, photos.size, joinedText, requestLanguage)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: GeminiException) {
@@ -175,6 +190,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         requestJob?.cancel()
         requestJob = null
         currentHistoryId = null
+        currentHistoryViewId = null
         stateBeforeRequest = null
         historyIdBeforeRequest = null
         state = UiState()
@@ -185,6 +201,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearHistory() {
+        translationJob?.cancel()
+        translationJob = null
+        translationTarget = null
+        historyTranslating = false
+        historyTranslationFailed = false
         history = emptyList()
         historyStore.save(emptyList())
     }
@@ -193,6 +214,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         requestJob?.cancel()
         requestJob = null
         currentHistoryId = null
+        currentHistoryViewId = entry.id
         stateBeforeRequest = null
         historyIdBeforeRequest = null
         state = UiState(
@@ -200,9 +222,152 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             photoCount = entry.photoCount,
             historyView = true
         )
+        translateHistoryIfNeeded()
     }
 
-    private fun recordHistory(result: CarbResult, photoCount: Int, text: String?) {
+    fun translateHistoryIfNeeded() {
+        val key = settings.apiKey()
+        if (key.isBlank()) return
+
+        val target = language
+        val normalized = history.map { entry ->
+            val restored = if (
+                entry.originalResult != null &&
+                entry.originalLanguage == target.code &&
+                entry.language != target.code
+            ) {
+                entry.copy(result = entry.originalResult, language = target.code)
+            } else {
+                entry
+            }
+            if (!restored.hasTranslatableContent() && restored.effectiveLanguage() != target.code) {
+                restored.copy(language = target.code)
+            } else {
+                restored
+            }
+        }
+        if (normalized != history) {
+            history = normalized
+            historyStore.save(normalized)
+        }
+
+        val pending = normalized.filter {
+            it.hasTranslatableContent() && it.effectiveLanguage() != target.code
+        }
+        if (pending.isEmpty()) {
+            translationJob?.cancel()
+            translationJob = null
+            translationTarget = null
+            historyTranslating = false
+            historyTranslationFailed = false
+            return
+        }
+        if (historyTranslating && translationTarget == target) return
+
+        translationJob?.cancel()
+        translationJob = null
+        translationTarget = target
+        historyTranslating = true
+        historyTranslationFailed = false
+
+        translationJob = viewModelScope.launch {
+            try {
+                val translated = mutableListOf<HistoryTranslationOutput>()
+                pending.groupBy { it.sourceLanguage() }.forEach { (sourceCode, entries) ->
+                    val source = languageFromCode(sourceCode)
+                    if (source == target) return@forEach
+                    val input = entries.map { entry ->
+                        val sourceResult = entry.sourceResult()
+                        HistoryTranslationInput(
+                            id = entry.id,
+                            names = sourceResult.items.map { it.name },
+                            note = sourceResult.note
+                        )
+                    }
+                    translated += withContext(Dispatchers.IO) {
+                        historyTranslator.translate(
+                            apiKey = key,
+                            model = SettingsStore.MODEL,
+                            entries = input,
+                            from = source,
+                            to = target
+                        )
+                    }
+                }
+                if (language != target) return@launch
+                historyTranslationFailed = !applyHistoryTranslations(translated, target)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (language == target) {
+                    historyTranslationFailed = true
+                }
+            } finally {
+                if (language == target) {
+                    historyTranslating = false
+                }
+            }
+        }
+    }
+
+    private fun applyHistoryTranslations(
+        outputs: List<HistoryTranslationOutput>,
+        target: Language
+    ): Boolean {
+        if (outputs.isEmpty()) return false
+        val byId = outputs.associateBy { it.id }
+        var changed = false
+
+        val updated = history.map { entry ->
+            val output = byId[entry.id] ?: return@map entry
+            val sourceResult = entry.sourceResult()
+            val sourceLanguage = entry.sourceLanguage()
+            val items = sourceResult.items
+            if (output.names.size != items.size) return@map entry
+            if (sourceResult.note.isNotBlank() && output.note.isBlank()) return@map entry
+            if (output.names.indices.any { index ->
+                    output.names[index].isBlank() && items[index].name.isNotBlank()
+                }
+            ) {
+                return@map entry
+            }
+
+            changed = true
+            entry.copy(
+                language = target.code,
+                originalResult = entry.originalResult ?: sourceResult,
+                originalLanguage = entry.originalLanguage.ifBlank { sourceLanguage },
+                result = sourceResult.copy(
+                    items = items.mapIndexed { index, item ->
+                        item.copy(name = output.names[index].ifBlank { item.name })
+                    },
+                    note = output.note.ifBlank { sourceResult.note }
+                )
+            )
+        }
+
+        if (changed) {
+            history = updated
+            historyStore.save(updated)
+            val viewId = currentHistoryViewId
+            if (viewId != null && state.historyView) {
+                updated.firstOrNull { it.id == viewId }?.let { entry ->
+                    state = state.copy(result = entry.result, photoCount = entry.photoCount)
+                }
+            }
+        }
+
+        return history.none {
+            it.hasTranslatableContent() && it.effectiveLanguage() != target.code
+        }
+    }
+
+    private fun recordHistory(
+        result: CarbResult,
+        photoCount: Int,
+        text: String?,
+        recordedLanguage: Language
+    ) {
         val id = currentHistoryId ?: UUID.randomUUID().toString().also {
             currentHistoryId = it
         }
@@ -211,11 +376,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             createdAt = System.currentTimeMillis(),
             result = result,
             photoCount = photoCount,
-            text = text
+            text = text,
+            language = recordedLanguage.code
         )
         history = (listOf(entry) + history.filterNot { it.id == id })
             .take(HistoryStore.MAX_ENTRIES)
         historyStore.save(history)
+        if (recordedLanguage != language) {
+            translateHistoryIfNeeded()
+        }
     }
 
     @Suppress("DEPRECATION")

@@ -13,7 +13,10 @@ data class HistoryEntry(
     val createdAt: Long,
     val result: CarbResult,
     val photoCount: Int = 0,
-    val text: String? = null
+    val text: String? = null,
+    val language: String = "",
+    val originalResult: CarbResult? = null,
+    val originalLanguage: String = ""
 ) {
     fun title(strings: Strings): String {
         val items = result.items.filter { it.name.isNotBlank() }
@@ -51,6 +54,27 @@ private fun historyGrams(value: Double): String {
     if (value <= 0.0) return "0"
     if (value < 1.0) return "<1"
     return value.roundToInt().toString()
+}
+
+private val CYRILLIC = Regex("[А-Яа-яЁё]")
+
+fun HistoryEntry.hasTranslatableContent(): Boolean =
+    result.items.any { it.name.isNotBlank() } || result.note.isNotBlank()
+
+fun HistoryEntry.effectiveLanguage(): String {
+    if (language.isNotBlank()) return language
+    val sample = buildString {
+        result.items.forEach { append(it.name).append(' ') }
+        append(result.note)
+    }
+    return if (CYRILLIC.containsMatchIn(sample)) "ru" else "en"
+}
+
+fun HistoryEntry.sourceResult(): CarbResult = originalResult ?: result
+
+fun HistoryEntry.sourceLanguage(): String {
+    if (originalResult != null && originalLanguage.isNotBlank()) return originalLanguage
+    return effectiveLanguage()
 }
 
 private val GRAMS_IN_NAME = Regex("""\d+\s*(грамм|гр|г|g)\b""", RegexOption.IGNORE_CASE)

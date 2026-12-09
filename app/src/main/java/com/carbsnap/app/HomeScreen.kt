@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,7 +59,10 @@ fun HomeScreen(
     onSettings: () -> Unit,
     history: List<HistoryEntry>,
     onHistoryClick: (HistoryEntry) -> Unit,
-    onClearHistory: () -> Unit
+    onClearHistory: () -> Unit,
+    historyTranslating: Boolean = false,
+    historyTranslationFailed: Boolean = false,
+    onRetryHistoryTranslation: () -> Unit = {}
 ) {
     val strings = LocalStrings.current
     var text by rememberSaveable { mutableStateOf("") }
@@ -196,6 +202,27 @@ fun HomeScreen(
                         color = GeminiText,
                         modifier = Modifier.weight(1f)
                     )
+                    if (historyTranslating) {
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .size(15.dp)
+                                .semantics { contentDescription = strings.historyTranslating },
+                            strokeWidth = 2.dp,
+                            color = GeminiMuted
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    } else if (historyTranslationFailed) {
+                        TextButton(
+                            onClick = onRetryHistoryTranslation,
+                            contentPadding = PaddingValues(horizontal = 8.dp)
+                        ) {
+                            Text(
+                                text = strings.retry,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = GeminiBlue
+                            )
+                        }
+                    }
                     TextButton(onClick = { showClearDialog = true }) {
                         Text(
                             text = strings.clear,
