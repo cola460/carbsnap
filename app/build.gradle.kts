@@ -19,8 +19,8 @@ android {
         applicationId = "com.carbsnap.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = releaseVersionCode ?: 12500
-        versionName = releaseVersionName ?: "1.25"
+        versionCode = releaseVersionCode ?: 12600
+        versionName = releaseVersionName ?: "1.26"
     }
 
     signingConfigs {
