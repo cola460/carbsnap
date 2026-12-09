@@ -1,11 +1,8 @@
 package com.carbsnap.app
 
-import android.Manifest
-import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
-import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -23,8 +20,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import java.io.File
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -53,22 +51,27 @@ private fun CarbSnapApp(vm: MainViewModel = viewModel()) {
     val state = vm.state
 
     var showSettings by rememberSaveable { mutableStateOf(false) }
-    var showCamera by rememberSaveable { mutableStateOf(false) }
-    var permissionDenied by rememberSaveable { mutableStateOf(false) }
     var appendPhoto by rememberSaveable { mutableStateOf(false) }
+    var pendingCameraUri by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         if (!vm.hasApiKey()) showSettings = true
+        val directory = File(context.cacheDir, "photos")
+        directory.listFiles()
+            ?.sortedByDescending { it.lastModified() }
+            ?.drop(20)
+            ?.forEach { it.delete() }
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            permissionDenied = false
-            showCamera = true
-        } else {
-            permissionDenied = true
+    val takePicture = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicture()
+    ) { success ->
+        val uri = pendingCameraUri?.let(Uri::parse)
+        val append = appendPhoto
+        pendingCameraUri = null
+        appendPhoto = false
+        if (success && uri != null) {
+            vm.analyze(uri, append = append)
         }
     }
 
@@ -78,34 +81,29 @@ private fun CarbSnapApp(vm: MainViewModel = viewModel()) {
             return
         }
         appendPhoto = append
-        val granted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.CAMERA
-        ) == PackageManager.PERMISSION_GRANTED
-        if (granted) {
-            permissionDenied = false
-            showCamera = true
-        } else {
-            permissionLauncher.launch(Manifest.permission.CAMERA)
+        val directory = File(context.cacheDir, "photos").apply { mkdirs() }
+        val file = File(directory, "capture_${System.currentTimeMillis()}.jpg").apply {
+            createNewFile()
         }
-    }
-
-    fun openAppSettings() {
-        context.startActivity(
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.fromParts("package", context.packageName, null)
-            }
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file
         )
+        pendingCameraUri = uri.toString()
+        runCatching { takePicture.launch(uri) }
+            .onFailure {
+                pendingCameraUri = null
+                appendPhoto = false
+                Toast.makeText(context, "Камера недоступна", Toast.LENGTH_LONG).show()
+            }
     }
 
     BackHandler(
-        enabled = showSettings || showCamera || permissionDenied ||
-            state.loading || state.result != null || state.error != null
+        enabled = showSettings || state.loading || state.result != null || state.error != null
     ) {
         when {
             showSettings -> showSettings = false
-            showCamera -> showCamera = false
-            permissionDenied -> permissionDenied = false
             state.loading -> vm.cancel()
             state.error != null -> vm.reset()
             state.result != null -> vm.reset()
@@ -123,22 +121,6 @@ private fun CarbSnapApp(vm: MainViewModel = viewModel()) {
                     showSettings = false
                 },
                 onClose = { showSettings = false }
-            )
-
-            showCamera -> CameraScreen(
-                appendMode = appendPhoto,
-                onClose = { showCamera = false },
-                onCaptured = { uri ->
-                    showCamera = false
-                    vm.analyze(uri, append = appendPhoto)
-                    appendPhoto = false
-                }
-            )
-
-            permissionDenied -> PermissionScreen(
-                onRequest = { permissionLauncher.launch(Manifest.permission.CAMERA) },
-                onOpenSettings = { openAppSettings() },
-                onClose = { permissionDenied = false }
             )
 
             state.loading -> LoadingScreen(
