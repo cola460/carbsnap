@@ -37,7 +37,7 @@ class HistoryTest {
 
         assertEquals(entry, decoded)
         assertEquals(2, decoded.photoCount)
-        assertEquals("Батончик, Кофе с молоком", decoded.title)
+        assertEquals("Батончик, Кофе с молоком", decoded.title(RussianStrings))
     }
 
     @Test
@@ -87,6 +87,6 @@ class HistoryTest {
             text = "Овсянка на молоке, 250 г"
         )
 
-        assertEquals("Овсянка, 250 г", entry.title)
+        assertEquals("Овсянка, 250 г", entry.title(RussianStrings))
     }
 }

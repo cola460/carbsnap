@@ -49,6 +49,7 @@ fun LoadingScreen(
     photoCount: Int = 0,
     onCancel: () -> Unit
 ) {
+    val strings = LocalStrings.current
     val context = LocalContext.current
     var photo by remember(uri) {
         mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
@@ -112,7 +113,7 @@ fun LoadingScreen(
 
             Spacer(Modifier.height(24.dp))
             Text(
-                text = "Считаю углеводы…",
+                text = strings.loading,
                 style = MaterialTheme.typography.titleLarge,
                 textAlign = TextAlign.Center
             )
@@ -120,7 +121,7 @@ fun LoadingScreen(
             if (photoCount > 1) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Учитываю $photoCount фото вместе",
+                    text = strings.countingPhotos(photoCount),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -147,13 +148,13 @@ fun LoadingScreen(
 
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Обычно 5–20 секунд",
+                text = strings.usually,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(8.dp))
             TextButton(onClick = onCancel) {
-                Text("Отменить")
+                Text(strings.cancel)
             }
         }
     }

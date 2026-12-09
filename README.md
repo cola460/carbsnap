@@ -9,6 +9,7 @@ Take a photo of a meal or a nutrition label, or type what you ate. The app retur
 - Camera and text input
 - Several photos and descriptions can be combined into one estimate
 - Local history of recent estimates
+- Russian and English interface; follows the phone language by default
 - Dark and light themes that follow the system setting
 - The API key is stored only on the device
 

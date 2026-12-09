@@ -42,13 +42,14 @@ fun ErrorScreen(
     onSettings: () -> Unit,
     onHome: () -> Unit
 ) {
+    val strings = LocalStrings.current
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = {
                     Text(
-                        text = "Не получилось",
+                        text = strings.errorTitle,
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
@@ -56,7 +57,7 @@ fun ErrorScreen(
                     IconButton(onClick = onHome) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "На главную"
+                            contentDescription = strings.home
                         )
                     }
                 },
@@ -101,13 +102,13 @@ fun ErrorScreen(
                             contentColor = OnGeminiButton
                         )
                     ) {
-                        Text("Повторить", style = MaterialTheme.typography.titleMedium)
+                        Text(strings.retry, style = MaterialTheme.typography.titleMedium)
                     }
                     Spacer(Modifier.height(4.dp))
                 }
 
                 TextButton(onClick = onSettings) {
-                    Text("Настройки")
+                    Text(strings.settings)
                 }
             }
         }

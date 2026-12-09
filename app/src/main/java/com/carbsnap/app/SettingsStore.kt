@@ -15,9 +15,20 @@ class SettingsStore(context: Context) {
         prefs.edit().putString(KEY_API_KEY, value.trim()).apply()
     }
 
+    var appLanguage: AppLanguage
+        get() {
+            val raw = prefs.getString(KEY_LANGUAGE, AppLanguage.SYSTEM.name)
+            return runCatching { AppLanguage.valueOf(raw ?: AppLanguage.SYSTEM.name) }
+                .getOrDefault(AppLanguage.SYSTEM)
+        }
+        set(value) {
+            prefs.edit().putString(KEY_LANGUAGE, value.name).apply()
+        }
+
     companion object {
         const val MODEL = "gemini-3.8-flash"
         private const val KEY_API_KEY = "api_key_proxyapi"
+        private const val KEY_LANGUAGE = "app_language"
 
         fun createPrefs(context: Context): SharedPreferences {
             return try {

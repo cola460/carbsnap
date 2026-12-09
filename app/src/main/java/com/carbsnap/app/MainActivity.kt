@@ -1,6 +1,8 @@
 package com.carbsnap.app
 
-import android.net.Uri
+import android.Manifest
+import android.app.Activity
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -10,9 +12,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,7 +24,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.FileProvider
+import androidx.compose.ui.platform.LocalView
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.io.File
 
@@ -47,12 +53,34 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun CarbSnapApp(vm: MainViewModel = viewModel()) {
+    val language = vm.appLanguage.resolve()
+    CompositionLocalProvider(
+        LocalStrings provides stringsFor(language),
+        LocalLanguage provides language
+    ) {
+        CarbSnapContent(vm)
+    }
+}
+
+@Composable
+private fun CarbSnapContent(vm: MainViewModel) {
     val context = LocalContext.current
+    val strings = LocalStrings.current
+    val view = LocalView.current
+    val darkTheme = isSystemInDarkTheme()
     val state = vm.state
 
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showCamera by rememberSaveable { mutableStateOf(false) }
     var appendPhoto by rememberSaveable { mutableStateOf(false) }
-    var pendingCameraUri by rememberSaveable { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(showCamera, darkTheme) {
+        val window = (context as? Activity)?.window ?: return@LaunchedEffect
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = if (showCamera) false else !darkTheme
+            isAppearanceLightNavigationBars = if (showCamera) false else !darkTheme
+        }
+    }
 
     LaunchedEffect(Unit) {
         if (!vm.hasApiKey()) showSettings = true
@@ -63,15 +91,14 @@ private fun CarbSnapApp(vm: MainViewModel = viewModel()) {
             ?.forEach { it.delete() }
     }
 
-    val takePicture = rememberLauncherForActivityResult(
-        ActivityResultContracts.TakePicture()
-    ) { success ->
-        val uri = pendingCameraUri?.let(Uri::parse)
-        val append = appendPhoto
-        pendingCameraUri = null
-        appendPhoto = false
-        if (success && uri != null) {
-            vm.analyze(uri, append = append)
+    val requestCamera = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            showCamera = true
+        } else {
+            appendPhoto = false
+            Toast.makeText(context, strings.cameraPermissionDenied, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -81,28 +108,26 @@ private fun CarbSnapApp(vm: MainViewModel = viewModel()) {
             return
         }
         appendPhoto = append
-        val directory = File(context.cacheDir, "photos").apply { mkdirs() }
-        val file = File(directory, "capture_${System.currentTimeMillis()}.jpg").apply {
-            createNewFile()
-        }
-        val uri = FileProvider.getUriForFile(
+        val granted = ContextCompat.checkSelfPermission(
             context,
-            "${context.packageName}.fileprovider",
-            file
-        )
-        pendingCameraUri = uri.toString()
-        runCatching { takePicture.launch(uri) }
-            .onFailure {
-                pendingCameraUri = null
-                appendPhoto = false
-                Toast.makeText(context, "Камера недоступна", Toast.LENGTH_LONG).show()
-            }
+            Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            showCamera = true
+        } else {
+            requestCamera.launch(Manifest.permission.CAMERA)
+        }
     }
 
     BackHandler(
-        enabled = showSettings || state.loading || state.result != null || state.error != null
+        enabled = showCamera || showSettings || state.loading ||
+            state.result != null || state.error != null
     ) {
         when {
+            showCamera -> {
+                showCamera = false
+                appendPhoto = false
+            }
             showSettings -> showSettings = false
             state.loading -> vm.cancel()
             state.error != null -> vm.reset()
@@ -114,8 +139,23 @@ private fun CarbSnapApp(vm: MainViewModel = viewModel()) {
         AuroraBackground(Modifier.fillMaxSize())
 
         when {
+            showCamera -> CameraScreen(
+                onClose = {
+                    showCamera = false
+                    appendPhoto = false
+                },
+                onCaptured = { uri ->
+                    val append = appendPhoto
+                    appendPhoto = false
+                    showCamera = false
+                    vm.analyze(uri, append = append)
+                }
+            )
+
             showSettings -> SettingsScreen(
                 initialKey = vm.apiKey,
+                language = vm.appLanguage,
+                onLanguageChange = { vm.setLanguage(it) },
                 onSave = { key ->
                     vm.saveApiKey(key)
                     showSettings = false

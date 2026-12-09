@@ -15,37 +15,36 @@ data class HistoryEntry(
     val photoCount: Int = 0,
     val text: String? = null
 ) {
-    val title: String
-        get() {
-            val items = result.items.filter { it.name.isNotBlank() }
-            val namesTitle = when {
-                items.isEmpty() -> null
-                items.size == 1 -> {
-                    val item = items.first()
-                    val name = item.name.trim()
-                    val grams = item.grams
-                    if (grams > 0 && !GRAMS_IN_NAME.containsMatchIn(name)) {
-                        "$name, ${historyGrams(grams)} г"
-                    } else {
-                        name
-                    }
-                }
-                else -> {
-                    val names = items.map { it.name.trim() }
-                    val shown = names.take(2).joinToString(", ")
-                    if (names.size > 2) "$shown +${names.size - 2}" else shown
+    fun title(strings: Strings): String {
+        val items = result.items.filter { it.name.isNotBlank() }
+        val namesTitle = when {
+            items.isEmpty() -> null
+            items.size == 1 -> {
+                val item = items.first()
+                val name = item.name.trim()
+                val grams = item.grams
+                if (grams > 0 && !GRAMS_IN_NAME.containsMatchIn(name)) {
+                    "$name, ${strings.grams(historyGrams(grams))}"
+                } else {
+                    name
                 }
             }
-
-            if (namesTitle != null) return namesTitle
-
-            return when {
-                photoCount > 1 -> "$photoCount фото"
-                photoCount == 1 -> "Фото"
-                !text.isNullOrBlank() -> "Описание"
-                else -> "Расчёт"
+            else -> {
+                val names = items.map { it.name.trim() }
+                val shown = names.take(2).joinToString(", ")
+                if (names.size > 2) "$shown +${names.size - 2}" else shown
             }
         }
+
+        if (namesTitle != null) return namesTitle
+
+        return when {
+            photoCount > 1 -> strings.photos(photoCount)
+            photoCount == 1 -> strings.photo
+            !text.isNullOrBlank() -> strings.description
+            else -> strings.calculation
+        }
+    }
 }
 
 private fun historyGrams(value: Double): String {

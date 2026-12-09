@@ -36,16 +36,51 @@ data class CarbResult(
     @SerialName("b") @JsonNames("range_max_g") val rangeMaxG: Double = 0.0,
     @SerialName("f") @JsonNames("confidence") val confidence: String = "medium",
     @SerialName("nt") @JsonNames("note") val note: String = ""
-) {
-    val confidenceRu: String
-        get() = when (confidence.lowercase()) {
-            "high" -> "высокая"
-            "low" -> "низкая"
-            else -> "средняя"
-        }
+)
+
+class GeminiException(
+    val error: GeminiError,
+    val code: Int = 0,
+    cause: Throwable? = null
+) : Exception(cause)
+
+enum class GeminiError {
+    UNEXPECTED_RESPONSE,
+    NO_CANDIDATE,
+    SAFETY,
+    EMPTY_TEXT,
+    MAX_TOKENS,
+    PARSE,
+    NETWORK,
+    BAD_REQUEST,
+    AUTH,
+    PAYMENT,
+    NOT_FOUND,
+    RATE_LIMIT,
+    SERVER,
+    UNKNOWN,
+    IMAGE_OPEN,
+    IMAGE_READ
 }
 
-class GeminiException(message: String) : Exception(message)
+fun GeminiException.localizedMessage(strings: Strings): String = when (error) {
+    GeminiError.UNEXPECTED_RESPONSE -> strings.unexpectedResponse
+    GeminiError.NO_CANDIDATE -> strings.modelNothing
+    GeminiError.SAFETY -> strings.safetyRefusal
+    GeminiError.EMPTY_TEXT -> strings.emptyResponse
+    GeminiError.MAX_TOKENS -> strings.maxTokens
+    GeminiError.PARSE -> strings.parseError
+    GeminiError.NETWORK -> strings.networkError
+    GeminiError.BAD_REQUEST -> strings.requestRejected
+    GeminiError.AUTH -> strings.keyRejected
+    GeminiError.PAYMENT -> strings.balanceRejected
+    GeminiError.NOT_FOUND -> strings.serviceUnavailable
+    GeminiError.RATE_LIMIT -> strings.tooManyRequests
+    GeminiError.SERVER -> strings.serverUnavailable
+    GeminiError.IMAGE_OPEN -> strings.imageOpenError
+    GeminiError.IMAGE_READ -> strings.imageReadError
+    GeminiError.UNKNOWN -> strings.errorCode(code)
+}
 
 class GeminiClient {
 
@@ -65,14 +100,18 @@ class GeminiClient {
         apiKey: String,
         model: String,
         imageBase64List: List<String>,
-        descriptions: List<String> = emptyList()
+        descriptions: List<String> = emptyList(),
+        language: Language = Language.RUSSIAN
     ): CarbResult {
         val payload = buildJsonObject {
             putJsonArray("contents") {
                 addJsonObject {
                     putJsonArray("parts") {
                         addJsonObject {
-                            put("text", prompt(descriptions, imageBase64List.isNotEmpty()))
+                            put(
+                                "text",
+                                prompt(descriptions, imageBase64List.isNotEmpty(), language)
+                            )
                         }
                         imageBase64List.forEach { imageBase64 ->
                             addJsonObject {
@@ -107,20 +146,20 @@ class GeminiClient {
             val body = result.body?.string().orEmpty()
 
             if (!result.isSuccessful) {
-                throw GeminiException(errorText(result.code))
+                throw GeminiException(errorKind(result.code), result.code)
             }
 
             val root = runCatching { json.parseToJsonElement(body).jsonObject }
                 .getOrElse {
-                    throw GeminiException("Сервер вернул неожиданный ответ. Попробуй ещё раз.")
+                    throw GeminiException(GeminiError.UNEXPECTED_RESPONSE)
                 }
 
             val candidate = root["candidates"]?.jsonArray?.firstOrNull()?.jsonObject
-                ?: throw GeminiException("Модель ничего не вернула. Попробуй ещё раз.")
+                ?: throw GeminiException(GeminiError.NO_CANDIDATE)
 
             val finishReason = candidate["finishReason"]?.jsonPrimitive?.contentOrNull
             if (finishReason == "SAFETY" || finishReason == "BLOCKED" || finishReason == "RECITATION") {
-                throw GeminiException("Модель отказалась обрабатывать этот запрос. Попробуй другой вариант.")
+                throw GeminiException(GeminiError.SAFETY)
             }
 
             val text = candidate["content"]?.jsonObject?.get("parts")?.jsonArray
@@ -130,15 +169,18 @@ class GeminiClient {
                 .orEmpty()
 
             if (text.isEmpty()) {
-                throw GeminiException("Модель вернула пустой ответ. Попробуй ещё раз.")
+                if (finishReason == "MAX_TOKENS") {
+                    throw GeminiException(GeminiError.MAX_TOKENS)
+                }
+                throw GeminiException(GeminiError.EMPTY_TEXT)
             }
 
             return runCatching { json.decodeFromString<CarbResult>(extractJson(text)) }
                 .getOrElse {
                     if (finishReason == "MAX_TOKENS") {
-                        throw GeminiException("Слишком много блюд для одного ответа. Сфотографируй меньше или добавь текстом.")
+                        throw GeminiException(GeminiError.MAX_TOKENS)
                     }
-                    throw GeminiException("Не смог разобрать ответ модели. Попробуй ещё раз.")
+                    throw GeminiException(GeminiError.PARSE)
                 }
         }
     }
@@ -161,7 +203,7 @@ class GeminiClient {
                 override fun onFailure(call: Call, e: IOException) {
                     if (continuation.isActive) {
                         continuation.resumeWithException(
-                            GeminiException("Нет связи с сервером. Проверь интернет и попробуй ещё раз.")
+                            GeminiException(GeminiError.NETWORK, cause = e)
                         )
                     }
                 }
@@ -176,14 +218,14 @@ class GeminiClient {
             })
         }
 
-    private fun errorText(code: Int): String = when (code) {
-        400 -> "Запрос не подошёл. Попробуй другое фото или описание."
-        401, 403 -> "Ключ не подошёл. Проверь ключ в настройках."
-        402 -> "Сервис отклонил запрос. Проверь баланс ключа."
-        404 -> "Сервис временно недоступен. Попробуй позже."
-        429 -> "Слишком много запросов. Подожди минуту."
-        in 500..599 -> "Сервер временно недоступен. Попробуй позже."
-        else -> "Ошибка $code. Попробуй ещё раз."
+    private fun errorKind(code: Int): GeminiError = when (code) {
+        400 -> GeminiError.BAD_REQUEST
+        401, 403 -> GeminiError.AUTH
+        402 -> GeminiError.PAYMENT
+        404 -> GeminiError.NOT_FOUND
+        429 -> GeminiError.RATE_LIMIT
+        in 500..599 -> GeminiError.SERVER
+        else -> GeminiError.UNKNOWN
     }
 
     private fun nativeModel(model: String): String = model.trim().removePrefix("google/")
@@ -210,7 +252,7 @@ class GeminiClient {
                         putJsonObject("properties") {
                             putJsonObject("n") {
                                 put("type", "STRING")
-                                put("description", "Component name in Russian")
+                                put("description", "Component name in the requested language")
                             }
                             putJsonObject("g") {
                                 put("type", "NUMBER")
@@ -251,7 +293,7 @@ class GeminiClient {
                 }
                 putJsonObject("nt") {
                     put("type", "STRING")
-                    put("description", "Short note in Russian; omit if empty")
+                    put("description", "Short note in the requested language; omit if empty")
                 }
             }
             putJsonArray("required") {
@@ -277,7 +319,7 @@ class GeminiClient {
             8. Include hidden carbs from sauces, marinades, drinks, flour, and breading. Do not invent food that is not shown or described.
             9. If there is no food or drink, return zeros, confidence "low", and explain in the note.
             10. confidence: high = label or simple product; medium = normal dish; low = complex mixed dish or partially hidden.
-            11. IMPORTANT: Write component names and the note in Russian. Keep the note short. Omit the note if there is nothing important.
+            11. IMPORTANT: Write component names and the note in {LANGUAGE}. Keep the note short. Omit the note if there is nothing important.
             12. Return strict JSON by the schema, with no markdown or extra text.
         """.trimIndent()
 
@@ -286,17 +328,19 @@ class GeminiClient {
 
             Rules:
             1. Break the description into components and estimate grams.
-            2. Use clean Russian names with a capital letter, fix typos, and include the brand and net weight for packaged food.
+            2. Use clean {LANGUAGE} names with a capital letter, fix typos, and include the brand and net weight for packaged food.
             3. Sum the carbs into the total field and give a realistic range.
             4. Include hidden carbs from sauces, drinks, and marinades, but do not invent food.
             5. If the description is not about food or drink, return zeros, confidence "low", and explain in the note.
             6. confidence: high = exact products and grams; medium = normal description; low = little data.
-            7. IMPORTANT: Write component names and the note in Russian. Keep the note short. Omit the note if there is nothing important.
+            7. IMPORTANT: Write component names and the note in {LANGUAGE}. Keep the note short. Omit the note if there is nothing important.
             8. Return strict JSON by the schema, with no markdown or extra text.
         """.trimIndent()
 
-        fun prompt(descriptions: List<String>, hasImages: Boolean): String {
-            val base = if (hasImages) PHOTO_PROMPT else TEXT_PROMPT
+        fun prompt(descriptions: List<String>, hasImages: Boolean, language: Language): String {
+            val languageName = if (language == Language.RUSSIAN) "Russian" else "English"
+            val base = (if (hasImages) PHOTO_PROMPT else TEXT_PROMPT)
+                .replace("{LANGUAGE}", languageName)
             val cleaned = descriptions.map { it.trim() }.filter { it.isNotEmpty() }
             if (cleaned.isEmpty()) return base
             val block = cleaned.mapIndexed { index, description ->

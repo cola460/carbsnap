@@ -53,7 +53,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val apiKey: String get() = settings.apiKey()
 
+    var appLanguage by mutableStateOf(settings.appLanguage)
+        private set
+
+    val language: Language get() = appLanguage.resolve()
+
     fun hasApiKey(): Boolean = settings.apiKey().isNotBlank()
+
+    fun setLanguage(value: AppLanguage) {
+        appLanguage = value
+        settings.appLanguage = value
+        state = state.copy(error = null)
+    }
 
     fun saveApiKey(key: String) {
         settings.setApiKey(key)
@@ -92,7 +103,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
         val key = settings.apiKey()
         if (key.isBlank()) {
-            state = state.copy(error = "Сначала добавь API-ключ в настройках.")
+            state = state.copy(error = stringsFor(language).apiKeyMissing)
             return
         }
         val model = SettingsStore.MODEL
@@ -100,7 +111,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         startRequest(photos = photos, texts = texts) {
             val maxSide = if (photos.size > 1) 896 else 1024
             val images = photos.map { prepareImage(it, maxSide) }
-            client.analyze(key, model, images, texts)
+            client.analyze(key, model, images, texts, language)
         }
     }
 
@@ -135,10 +146,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 recordHistory(result, photos.size, joinedText)
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: GeminiException) {
+                state = state.copy(
+                    loading = false,
+                    error = e.localizedMessage(stringsFor(language))
+                )
             } catch (e: Exception) {
                 state = state.copy(
                     loading = false,
-                    error = e.message ?: "Что-то пошло не так. Попробуй ещё раз."
+                    error = stringsFor(language).genericError
                 )
             } finally {
                 requestJob = null
@@ -207,7 +223,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val context = getApplication<Application>()
 
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: throw IllegalStateException("Не удалось открыть фото.")
+            ?: throw GeminiException(GeminiError.IMAGE_OPEN)
 
         val orientation = runCatching {
             context.contentResolver.openInputStream(uri)?.use { stream ->
@@ -225,7 +241,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val options = BitmapFactory.Options().apply { inSampleSize = sample }
 
         var bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-            ?: throw IllegalStateException("Не удалось прочитать фото.")
+            ?: throw GeminiException(GeminiError.IMAGE_READ)
 
         bitmap = rotate(bitmap, orientation)
         bitmap = scaleDown(bitmap, maxSide)

@@ -47,9 +47,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
@@ -61,6 +58,7 @@ fun HomeScreen(
     onHistoryClick: (HistoryEntry) -> Unit,
     onClearHistory: () -> Unit
 ) {
+    val strings = LocalStrings.current
     var text by rememberSaveable { mutableStateOf("") }
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -81,7 +79,7 @@ fun HomeScreen(
                 IconButton(onClick = onSettings) {
                     Icon(
                         imageVector = Icons.Rounded.Settings,
-                        contentDescription = "Настройки",
+                        contentDescription = strings.settings,
                         tint = GeminiMuted
                     )
                 }
@@ -89,7 +87,7 @@ fun HomeScreen(
 
             Spacer(Modifier.height(16.dp))
             Text(
-                text = "Сколько углеводов?",
+                text = strings.headline,
                 style = MaterialTheme.typography.headlineLarge,
                 color = GeminiText,
                 textAlign = TextAlign.Center
@@ -118,7 +116,7 @@ fun HomeScreen(
                             Box(Modifier.fillMaxSize()) {
                                 if (text.isEmpty()) {
                                     Text(
-                                        text = "Опиши, что съел",
+                                        text = strings.inputPlaceholder,
                                         style = MaterialTheme.typography.bodyLarge,
                                         color = GeminiMuted
                                     )
@@ -153,7 +151,7 @@ fun HomeScreen(
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = "Посчитать",
+                                text = strings.calculate,
                                 style = MaterialTheme.typography.titleMedium
                             )
                         }
@@ -181,7 +179,7 @@ fun HomeScreen(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Сфотографировать",
+                    text = strings.takePhoto,
                     style = MaterialTheme.typography.titleMedium
                 )
             }
@@ -193,14 +191,14 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "История",
+                        text = strings.history,
                         style = MaterialTheme.typography.titleMedium,
                         color = GeminiText,
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = { showClearDialog = true }) {
                         Text(
-                            text = "Очистить",
+                            text = strings.clear,
                             style = MaterialTheme.typography.labelLarge,
                             color = GeminiMuted
                         )
@@ -210,6 +208,7 @@ fun HomeScreen(
                 history.forEach { entry ->
                     HistoryRow(
                         entry = entry,
+                        strings = strings,
                         onClick = { onHistoryClick(entry) }
                     )
                     Spacer(Modifier.height(8.dp))
@@ -226,13 +225,13 @@ fun HomeScreen(
             containerColor = GeminiSurface,
             title = {
                 Text(
-                    text = "Очистить историю?",
+                    text = strings.clearHistoryTitle,
                     color = GeminiText
                 )
             },
             text = {
                 Text(
-                    text = "Все записи исчезнут.",
+                    text = strings.clearHistoryText,
                     color = GeminiMuted
                 )
             },
@@ -244,14 +243,14 @@ fun HomeScreen(
                     }
                 ) {
                     Text(
-                        text = "Очистить",
+                        text = strings.clear,
                         color = MaterialTheme.colorScheme.error
                     )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showClearDialog = false }) {
-                    Text("Отмена")
+                    Text(strings.cancel)
                 }
             }
         )
@@ -261,6 +260,7 @@ fun HomeScreen(
 @Composable
 private fun HistoryRow(
     entry: HistoryEntry,
+    strings: Strings,
     onClick: () -> Unit
 ) {
     Row(
@@ -280,7 +280,7 @@ private fun HistoryRow(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "${historyGrams(entry.result.totalCarbsG)} г",
+                text = strings.grams(historyGrams(entry.result.totalCarbsG)),
                 style = MaterialTheme.typography.labelMedium,
                 color = GeminiText
             )
@@ -288,7 +288,7 @@ private fun HistoryRow(
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                text = entry.title,
+                text = entry.title(strings),
                 style = MaterialTheme.typography.bodyMedium,
                 color = GeminiText,
                 maxLines = 1,
@@ -296,7 +296,7 @@ private fun HistoryRow(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = entry.historySubtitle,
+                text = entry.historySubtitle(strings),
                 style = MaterialTheme.typography.bodySmall,
                 color = GeminiMuted,
                 maxLines = 1,
@@ -313,19 +313,14 @@ private fun HistoryRow(
     }
 }
 
-private val HistoryEntry.historySubtitle: String
-    get() {
-        val source = when {
-            photoCount > 1 -> "$photoCount фото"
-            photoCount == 1 -> "Фото"
-            else -> "Текст"
-        }
-        return "$source · ${historyDate(createdAt)}"
+private fun HistoryEntry.historySubtitle(strings: Strings): String {
+    val source = when {
+        photoCount > 1 -> strings.photos(photoCount)
+        photoCount == 1 -> strings.photo
+        else -> strings.text
     }
-
-private fun historyDate(timestamp: Long): String =
-    SimpleDateFormat("d MMM, HH:mm", Locale.forLanguageTag("ru"))
-        .format(Date(timestamp))
+    return "$source · ${strings.historyDate(createdAt)}"
+}
 
 private fun historyGrams(value: Double): String {
     if (value <= 0.0) return "0"

@@ -80,6 +80,7 @@ fun ResultScreen(
     onAnother: () -> Unit,
     onHome: () -> Unit
 ) {
+    val strings = LocalStrings.current
     var showAddMenu by remember { mutableStateOf(false) }
     var showAddText by remember { mutableStateOf(false) }
 
@@ -94,7 +95,7 @@ fun ResultScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = if (historyView) "Из истории" else "Результат",
+                        text = if (historyView) strings.fromHistory else strings.result,
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
@@ -102,7 +103,7 @@ fun ResultScreen(
                     IconButton(onClick = onHome) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "На главную"
+                            contentDescription = strings.home
                         )
                     }
                 },
@@ -139,14 +140,14 @@ fun ResultScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Углеводы",
+                                    text = strings.carbs,
                                     style = MaterialTheme.typography.labelLarge,
                                     color = GeminiMuted
                                 )
                                 if (photoCount > 1) {
                                     Spacer(Modifier.weight(1f))
                                     Text(
-                                        text = "$photoCount фото вместе",
+                                        text = strings.photosTogether(photoCount),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = GeminiMuted
                                     )
@@ -160,7 +161,7 @@ fun ResultScreen(
                                     maxLines = 1
                                 )
                                 Text(
-                                    text = " г",
+                                    text = " ${strings.gramUnit}",
                                     style = MaterialTheme.typography.headlineSmall,
                                     color = GeminiMuted,
                                     modifier = Modifier.padding(bottom = 16.dp)
@@ -181,7 +182,7 @@ fun ResultScreen(
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = "уверенность: ${result.confidenceRu}",
+                                    text = strings.confidenceText(result.confidence),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = GeminiText
                                 )
@@ -200,7 +201,10 @@ fun ResultScreen(
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    text = "диапазон ${formatGrams(result.rangeMinG)}–${formatGrams(result.rangeMaxG)} г",
+                                    text = strings.range(
+                                        formatGrams(result.rangeMinG),
+                                        formatGrams(result.rangeMaxG)
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = GeminiMuted
                                 )
@@ -218,7 +222,7 @@ fun ResultScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "Из чего сложилось",
+                            text = strings.breakdown,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 6.dp)
@@ -227,19 +231,19 @@ fun ResultScreen(
                             ListItem(
                                 headlineContent = {
                                     Text(
-                                        text = item.name.ifBlank { "Компонент" },
+                                        text = item.name.ifBlank { strings.component },
                                         style = MaterialTheme.typography.titleSmall
                                     )
                                 },
                                 supportingContent = {
                                     Text(
                                         text = buildString {
-                                            append(formatGrams(item.grams))
-                                            append(" г")
+                                            append(strings.grams(formatGrams(item.grams)))
                                             if (item.carbsPer100g > 0) {
                                                 append(" · ")
                                                 append(formatGrams(item.carbsPer100g))
-                                                append(" г/100 г")
+                                                append(" ")
+                                                append(strings.per100gUnit)
                                             }
                                         },
                                         style = MaterialTheme.typography.bodySmall
@@ -247,7 +251,7 @@ fun ResultScreen(
                                 },
                                 trailingContent = {
                                     Text(
-                                        text = "${formatGrams(item.carbsG)} г",
+                                        text = strings.grams(formatGrams(item.carbsG)),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.SemiBold
                                     )
@@ -268,13 +272,13 @@ fun ResultScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Итого",
+                                text = strings.total,
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
-                                text = "${formatGrams(result.totalCarbsG)} г",
+                                text = strings.grams(formatGrams(result.totalCarbsG)),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -353,7 +357,7 @@ fun ResultScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "На главную",
+                            text = strings.home,
                             style = MaterialTheme.typography.titleMedium
                         )
                     }
@@ -380,7 +384,7 @@ fun ResultScreen(
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = "Добавить ещё",
+                                text = strings.addMore,
                                 style = MaterialTheme.typography.titleSmall,
                                 maxLines = 1
                             )
@@ -403,7 +407,7 @@ fun ResultScreen(
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = "Заново",
+                                text = strings.startOver,
                                 style = MaterialTheme.typography.titleSmall,
                                 maxLines = 1
                             )
@@ -426,15 +430,15 @@ fun ResultScreen(
                     .padding(bottom = 24.dp)
             ) {
                 Text(
-                    text = "Добавить ещё",
+                    text = strings.addMore,
                     style = MaterialTheme.typography.titleLarge,
                     color = GeminiText,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                 )
                 AddOption(
                     icon = Icons.Rounded.PhotoCamera,
-                    title = "Сфотографировать",
-                    subtitle = "Добавить ещё фото к этому расчёту",
+                    title = strings.takePhoto,
+                    subtitle = strings.addMorePhotoSubtitle,
                     onClick = {
                         showAddMenu = false
                         onAnother()
@@ -442,8 +446,8 @@ fun ResultScreen(
                 )
                 AddOption(
                     icon = Icons.Rounded.EditNote,
-                    title = "Описать словами",
-                    subtitle = "Добавить блюдо текстом",
+                    title = strings.describe,
+                    subtitle = strings.addMoreTextSubtitle,
                     onClick = {
                         showAddMenu = false
                         showAddText = true
@@ -460,7 +464,7 @@ fun ResultScreen(
             containerColor = GeminiSurface,
             title = {
                 Text(
-                    text = "Описать словами",
+                    text = strings.describe,
                     color = GeminiText
                 )
             },
@@ -469,7 +473,7 @@ fun ResultScreen(
                     value = text,
                     onValueChange = { text = it },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Что ещё съел?") },
+                    placeholder = { Text(strings.whatElse) },
                     minLines = 3,
                     maxLines = 6,
                     colors = OutlinedTextFieldDefaults.colors(
@@ -491,12 +495,12 @@ fun ResultScreen(
                     },
                     enabled = text.isNotBlank()
                 ) {
-                    Text("Добавить")
+                    Text(strings.add)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showAddText = false }) {
-                    Text("Отмена")
+                    Text(strings.cancel)
                 }
             }
         )
@@ -558,6 +562,7 @@ private fun CarbScale(
     labelColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val strings = LocalStrings.current
     val rangeGradient = GeminiRangeGradient
     val accent = GeminiBlueStrong
     Column(modifier = modifier) {
@@ -617,7 +622,7 @@ private fun CarbScale(
                 color = labelColor
             )
             Text(
-                "${formatGrams(scaleMax)} г",
+                strings.grams(formatGrams(scaleMax)),
                 style = MaterialTheme.typography.labelSmall,
                 color = labelColor
             )
