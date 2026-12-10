@@ -83,7 +83,6 @@ fun ResultScreen(
     onAddText: (String) -> Unit,
     onAnother: () -> Unit,
     onHome: () -> Unit,
-    onRepeat: () -> Unit = {},
     onUpdateItem: (Int, String, Double) -> Unit = { _, _, _ -> },
     onDeleteItem: (Int) -> Unit = {},
     onAddItem: (String, Double, Double) -> Unit = { _, _, _ -> }
@@ -375,56 +374,27 @@ fun ResultScreen(
                     .padding(horizontal = 20.dp, vertical = 12.dp)
             ) {
                 if (historyView) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Button(
+                        onClick = onHome,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp),
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = GeminiButton,
+                            contentColor = OnGeminiButton
+                        )
                     ) {
-                        Button(
-                            onClick = onRepeat,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(56.dp),
-                            shape = RoundedCornerShape(50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = GeminiButton,
-                                contentColor = OnGeminiButton
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Refresh,
-                                contentDescription = null,
-                                modifier = Modifier.size(19.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = strings.repeat,
-                                style = MaterialTheme.typography.titleSmall,
-                                maxLines = 1
-                            )
-                        }
-                        Button(
-                            onClick = onHome,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(56.dp),
-                            shape = RoundedCornerShape(50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = GeminiSurfaceVariant,
-                                contentColor = GeminiText
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = null,
-                                modifier = Modifier.size(19.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = strings.home,
-                                style = MaterialTheme.typography.titleSmall,
-                                maxLines = 1
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = strings.home,
+                            style = MaterialTheme.typography.titleMedium
+                        )
                     }
                 } else {
                     Row(

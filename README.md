@@ -9,7 +9,6 @@ Take a photo of a meal or a nutrition label, or type what you ate. The app retur
 - Camera and text input
 - Several photos and descriptions can be combined into one estimate
 - Editable portions and components
-- Repeat a meal from history
 - History grouped by day with daily totals
 - Russian and English interface; follows the phone language by default, and saved history switches with it
 - Dark and light themes that follow the system setting

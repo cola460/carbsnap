@@ -25,7 +25,6 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -69,7 +68,6 @@ fun HomeScreen(
     onHistoryClick: (HistoryEntry) -> Unit,
     onClearHistory: () -> Unit,
     onDeleteHistory: (String) -> Unit = {},
-    onRepeatHistory: (HistoryEntry) -> Unit = {},
     historyTranslating: Boolean = false,
     historyTranslationFailed: Boolean = false,
     onRetryHistoryTranslation: () -> Unit = {}
@@ -267,7 +265,6 @@ fun HomeScreen(
                             entry = entry,
                             strings = strings,
                             onClick = { onHistoryClick(entry) },
-                            onRepeat = { onRepeatHistory(entry) },
                             onDelete = { pendingDelete = entry }
                         )
                         Spacer(Modifier.height(8.dp))
@@ -359,7 +356,6 @@ private fun HistoryRow(
     entry: HistoryEntry,
     strings: Strings,
     onClick: () -> Unit,
-    onRepeat: () -> Unit,
     onDelete: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -420,22 +416,6 @@ private fun HistoryRow(
                 expanded = menuOpen,
                 onDismissRequest = { menuOpen = false }
             ) {
-                DropdownMenuItem(
-                    text = {
-                        Text(strings.repeat)
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.Refresh,
-                            contentDescription = null,
-                            tint = GeminiMuted
-                        )
-                    },
-                    onClick = {
-                        menuOpen = false
-                        onRepeat()
-                    }
-                )
                 DropdownMenuItem(
                     text = {
                         Text(

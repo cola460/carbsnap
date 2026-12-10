@@ -64,7 +64,6 @@ interface Strings {
     val gramsLabel: String
     val carbsPer100gLabel: String
     val delete: String
-    val repeat: String
     val deleteEntryTitle: String
     val deleteEntryText: String
     val cameraTipTitle: String
@@ -175,7 +174,6 @@ object RussianStrings : Strings {
     override val gramsLabel = "Граммы"
     override val carbsPer100gLabel = "Углеводы на 100 г"
     override val delete = "Удалить"
-    override val repeat = "Повторить"
     override val deleteEntryTitle = "Удалить запись?"
     override val deleteEntryText = "Запись исчезнет из истории."
     override val cameraTipTitle = "Для точного расчёта"
@@ -304,7 +302,6 @@ object EnglishStrings : Strings {
     override val gramsLabel = "Grams"
     override val carbsPer100gLabel = "Carbs per 100 g"
     override val delete = "Delete"
-    override val repeat = "Repeat"
     override val deleteEntryTitle = "Delete entry?"
     override val deleteEntryText = "This entry will be removed from history."
     override val cameraTipTitle = "For a better estimate"

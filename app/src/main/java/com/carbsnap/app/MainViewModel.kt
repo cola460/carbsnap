@@ -264,20 +264,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun repeatHistory() {
-        val id = currentHistoryViewId ?: return
-        val entry = history.firstOrNull { it.id == id } ?: return
-        repeatHistory(entry)
-    }
-
-    fun repeatHistory(entry: HistoryEntry) {
-        val (displayResult, resultLanguage) = entry.resultFor(language)
-        currentHistoryId = UUID.randomUUID().toString()
-        currentHistoryViewId = null
-        state = UiState(result = displayResult, photoCount = 0, historyView = false)
-        recordHistory(displayResult, 0, entry.text, resultLanguage)
-    }
-
     fun deleteHistory(id: String) {
         history = history.filterNot { it.id == id }
         historyStore.save(history)

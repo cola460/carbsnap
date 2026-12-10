@@ -78,14 +78,6 @@ fun HistoryEntry.sourceLanguage(): String {
     return effectiveLanguage()
 }
 
-fun HistoryEntry.resultFor(target: Language): Pair<CarbResult, Language> {
-    translations[target.code]?.let { return it to target }
-    if (originalResult != null && originalLanguage == target.code) {
-        return originalResult to target
-    }
-    return result to languageFromCode(effectiveLanguage())
-}
-
 private val GRAMS_IN_NAME = Regex("""\d+\s*(грамм|гр|г|g)\b""", RegexOption.IGNORE_CASE)
 
 class HistoryStore(context: Context) {
