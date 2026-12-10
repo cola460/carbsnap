@@ -59,10 +59,8 @@ interface Strings {
     val historyTranslating: String
     val more: String
     val editComponent: String
-    val addComponent: String
     val componentName: String
     val gramsLabel: String
-    val carbsPer100gLabel: String
     val delete: String
     val deleteEntryTitle: String
     val deleteEntryText: String
@@ -169,10 +167,8 @@ object RussianStrings : Strings {
     override val historyTranslating = "Перевожу историю…"
     override val more = "Ещё"
     override val editComponent = "Редактировать компонент"
-    override val addComponent = "Добавить компонент"
     override val componentName = "Название"
     override val gramsLabel = "Граммы"
-    override val carbsPer100gLabel = "Углеводы на 100 г"
     override val delete = "Удалить"
     override val deleteEntryTitle = "Удалить запись?"
     override val deleteEntryText = "Запись исчезнет из истории."
@@ -297,10 +293,8 @@ object EnglishStrings : Strings {
     override val historyTranslating = "Translating history…"
     override val more = "More"
     override val editComponent = "Edit component"
-    override val addComponent = "Add component"
     override val componentName = "Name"
     override val gramsLabel = "Grams"
-    override val carbsPer100gLabel = "Carbs per 100 g"
     override val delete = "Delete"
     override val deleteEntryTitle = "Delete entry?"
     override val deleteEntryText = "This entry will be removed from history."

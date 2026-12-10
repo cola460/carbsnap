@@ -220,17 +220,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         applyResultEdit(current, items)
     }
 
-    fun addItem(name: String, grams: Double, carbsPer100g: Double) {
-        val current = state.result ?: return
-        if (name.isBlank() || grams <= 0.0 || carbsPer100g < 0.0) return
-        val item = CarbItem(
-            name = name.trim(),
-            grams = grams,
-            carbsG = carbsPer100g * grams / 100.0
-        )
-        applyResultEdit(current, current.items + item)
-    }
-
     private fun applyResultEdit(current: CarbResult, items: List<CarbItem>) {
         val total = items.sumOf { it.carbsG }
         val ratio = if (current.totalCarbsG > 0.0) total / current.totalCarbsG else 0.0

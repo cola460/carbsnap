@@ -187,8 +187,7 @@ private fun CarbSnapContent(vm: MainViewModel) {
                 onAnother = { openCamera(append = true) },
                 onHome = { vm.reset() },
                 onUpdateItem = { index, name, grams -> vm.updateItem(index, name, grams) },
-                onDeleteItem = { index -> vm.deleteItem(index) },
-                onAddItem = { name, grams, per100 -> vm.addItem(name, grams, per100) }
+                onDeleteItem = { index -> vm.deleteItem(index) }
             )
 
             else -> HomeScreen(

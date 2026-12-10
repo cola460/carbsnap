@@ -84,13 +84,11 @@ fun ResultScreen(
     onAnother: () -> Unit,
     onHome: () -> Unit,
     onUpdateItem: (Int, String, Double) -> Unit = { _, _, _ -> },
-    onDeleteItem: (Int) -> Unit = {},
-    onAddItem: (String, Double, Double) -> Unit = { _, _, _ -> }
+    onDeleteItem: (Int) -> Unit = {}
 ) {
     val strings = LocalStrings.current
     var showAddMenu by remember { mutableStateOf(false) }
     var showAddText by remember { mutableStateOf(false) }
-    var showAddItem by remember { mutableStateOf(false) }
     var editIndex by remember { mutableStateOf<Int?>(null) }
 
     val scaleMax = max(
@@ -303,22 +301,6 @@ fun ResultScreen(
                             )
                         }
                     }
-                }
-
-                TextButton(
-                    onClick = { showAddItem = true },
-                    modifier = Modifier.padding(horizontal = 8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = strings.addComponent,
-                        style = MaterialTheme.typography.labelLarge
-                    )
                 }
 
                 if (result.note.isNotBlank()) {
@@ -638,117 +620,6 @@ fun ResultScreen(
             },
             dismissButton = {
                 TextButton(onClick = { editIndex = null }) {
-                    Text(strings.cancel)
-                }
-            }
-        )
-    }
-
-    if (showAddItem) {
-        var addName by remember { mutableStateOf("") }
-        var addGrams by remember { mutableStateOf("") }
-        var addPer100 by remember { mutableStateOf("") }
-        val gramsValue = addGrams.toDoubleOrNull()
-        val per100Value = addPer100.toDoubleOrNull()
-        val previewCarbs = (per100Value ?: 0.0) * (gramsValue ?: 0.0) / 100.0
-        AlertDialog(
-            onDismissRequest = { showAddItem = false },
-            containerColor = GeminiSurface,
-            title = {
-                Text(
-                    text = strings.addComponent,
-                    color = GeminiText
-                )
-            },
-            text = {
-                Column {
-                    OutlinedTextField(
-                        value = addName,
-                        onValueChange = { addName = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(strings.componentName) },
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = GeminiSurfaceVariant.copy(alpha = 0.4f),
-                            unfocusedContainerColor = GeminiSurfaceVariant.copy(alpha = 0.4f),
-                            focusedBorderColor = GeminiBlue,
-                            unfocusedBorderColor = GeminiOutline,
-                            cursorColor = GeminiBlue,
-                            focusedTextColor = GeminiText,
-                            unfocusedTextColor = GeminiText
-                        )
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(
-                        value = addGrams,
-                        onValueChange = { value ->
-                            addGrams = value
-                                .filter { it.isDigit() || it == '.' || it == ',' }
-                                .replace(',', '.')
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(strings.gramsLabel) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = GeminiSurfaceVariant.copy(alpha = 0.4f),
-                            unfocusedContainerColor = GeminiSurfaceVariant.copy(alpha = 0.4f),
-                            focusedBorderColor = GeminiBlue,
-                            unfocusedBorderColor = GeminiOutline,
-                            cursorColor = GeminiBlue,
-                            focusedTextColor = GeminiText,
-                            unfocusedTextColor = GeminiText
-                        )
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(
-                        value = addPer100,
-                        onValueChange = { value ->
-                            addPer100 = value
-                                .filter { it.isDigit() || it == '.' || it == ',' }
-                                .replace(',', '.')
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(strings.carbsPer100gLabel) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = GeminiSurfaceVariant.copy(alpha = 0.4f),
-                            unfocusedContainerColor = GeminiSurfaceVariant.copy(alpha = 0.4f),
-                            focusedBorderColor = GeminiBlue,
-                            unfocusedBorderColor = GeminiOutline,
-                            cursorColor = GeminiBlue,
-                            focusedTextColor = GeminiText,
-                            unfocusedTextColor = GeminiText
-                        )
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "≈ ${strings.grams(formatGrams(previewCarbs))}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = GeminiMuted
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onAddItem(
-                            addName.trim(),
-                            gramsValue ?: 0.0,
-                            per100Value ?: 0.0
-                        )
-                        showAddItem = false
-                    },
-                    enabled = addName.isNotBlank() &&
-                        gramsValue != null && gramsValue > 0.0 &&
-                        per100Value != null && per100Value >= 0.0
-                ) {
-                    Text(strings.add)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddItem = false }) {
                     Text(strings.cancel)
                 }
             }
