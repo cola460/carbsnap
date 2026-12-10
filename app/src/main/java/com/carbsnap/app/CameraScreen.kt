@@ -1,5 +1,6 @@
 package com.carbsnap.app
 
+import android.content.Context
 import android.net.Uri
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -10,19 +11,25 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -58,6 +65,12 @@ fun CameraScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val haptics = LocalHapticFeedback.current
     val strings = LocalStrings.current
+    val prefs = remember(context) {
+        context.getSharedPreferences("carbsnap_ui", Context.MODE_PRIVATE)
+    }
+    var showTip by remember {
+        mutableStateOf(!prefs.getBoolean("camera_tip_seen", false))
+    }
 
     val controller = remember {
         LifecycleCameraController(context).apply {
@@ -178,6 +191,40 @@ fun CameraScreen(
                     Text(strings.retry)
                 }
                 Spacer(Modifier.weight(1f))
+            }
+        }
+
+        if (showTip && cameraError == null) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(start = 20.dp, end = 20.dp, bottom = 126.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = Color.Black.copy(alpha = 0.76f)
+            ) {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp)) {
+                    Text(
+                        text = strings.cameraTipTitle,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Spacer(Modifier.size(4.dp))
+                    Text(
+                        text = strings.cameraTipText,
+                        color = Color.White.copy(alpha = 0.84f),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    TextButton(
+                        onClick = {
+                            prefs.edit().putBoolean("camera_tip_seen", true).apply()
+                            showTip = false
+                        },
+                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)
+                    ) {
+                        Text(strings.gotIt, color = Color.White)
+                    }
+                }
             }
         }
 

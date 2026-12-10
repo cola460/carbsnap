@@ -200,6 +200,94 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         analyzeSession(state.sessionPhotoUris, state.sessionTexts)
     }
 
+    fun updateItem(index: Int, name: String, grams: Double) {
+        val current = state.result ?: return
+        val item = current.items.getOrNull(index) ?: return
+        if (grams <= 0.0) return
+        val updated = item.copy(
+            name = name.trim().ifBlank { item.name },
+            grams = grams,
+            carbsG = item.carbsPer100g * grams / 100.0
+        )
+        val items = current.items.toMutableList().also { it[index] = updated }
+        applyResultEdit(current, items)
+    }
+
+    fun deleteItem(index: Int) {
+        val current = state.result ?: return
+        if (index !in current.items.indices) return
+        val items = current.items.filterIndexed { itemIndex, _ -> itemIndex != index }
+        applyResultEdit(current, items)
+    }
+
+    fun addItem(name: String, grams: Double, carbsPer100g: Double) {
+        val current = state.result ?: return
+        if (name.isBlank() || grams <= 0.0 || carbsPer100g < 0.0) return
+        val item = CarbItem(
+            name = name.trim(),
+            grams = grams,
+            carbsG = carbsPer100g * grams / 100.0
+        )
+        applyResultEdit(current, current.items + item)
+    }
+
+    private fun applyResultEdit(current: CarbResult, items: List<CarbItem>) {
+        val total = items.sumOf { it.carbsG }
+        val ratio = if (current.totalCarbsG > 0.0) total / current.totalCarbsG else 0.0
+        val edited = current.copy(
+            items = items,
+            totalCarbsG = total,
+            rangeMinG = if (ratio > 0.0) current.rangeMinG * ratio else 0.0,
+            rangeMaxG = if (ratio > 0.0) current.rangeMaxG * ratio else 0.0,
+            confidence = if (items.isEmpty()) "low" else current.confidence
+        )
+        state = state.copy(result = edited)
+
+        val historyId = if (state.historyView) currentHistoryViewId else currentHistoryId
+        if (historyId == null) return
+        val updated = history.map { entry ->
+            if (entry.id != historyId) {
+                entry
+            } else {
+                entry.copy(
+                    result = edited,
+                    language = language.code,
+                    originalResult = edited,
+                    originalLanguage = language.code,
+                    translations = emptyMap()
+                )
+            }
+        }
+        if (updated != history) {
+            history = updated
+            historyStore.save(updated)
+        }
+    }
+
+    fun repeatHistory() {
+        val id = currentHistoryViewId ?: return
+        val entry = history.firstOrNull { it.id == id } ?: return
+        repeatHistory(entry)
+    }
+
+    fun repeatHistory(entry: HistoryEntry) {
+        val (displayResult, resultLanguage) = entry.resultFor(language)
+        currentHistoryId = UUID.randomUUID().toString()
+        currentHistoryViewId = null
+        state = UiState(result = displayResult, photoCount = 0, historyView = false)
+        recordHistory(displayResult, 0, entry.text, resultLanguage)
+    }
+
+    fun deleteHistory(id: String) {
+        history = history.filterNot { it.id == id }
+        historyStore.save(history)
+        if (currentHistoryId == id) currentHistoryId = null
+        if (currentHistoryViewId == id) {
+            currentHistoryViewId = null
+            state = UiState()
+        }
+    }
+
     fun clearHistory() {
         translationJob?.cancel()
         translationJob = null
@@ -231,14 +319,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
         val target = language
         val normalized = history.map { entry ->
-            val restored = if (
+            val cached = entry.translations[target.code]
+            val restored = when {
                 entry.originalResult != null &&
-                entry.originalLanguage == target.code &&
-                entry.language != target.code
-            ) {
-                entry.copy(result = entry.originalResult, language = target.code)
-            } else {
-                entry
+                    entry.originalLanguage == target.code &&
+                    entry.language != target.code ->
+                    entry.copy(result = entry.originalResult, language = target.code)
+                cached != null && entry.language != target.code ->
+                    entry.copy(result = cached, language = target.code)
+                else -> entry
             }
             if (!restored.hasTranslatableContent() && restored.effectiveLanguage() != target.code) {
                 restored.copy(language = target.code)
@@ -319,6 +408,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         var changed = false
 
         val updated = history.map { entry ->
+            if (entry.language == target.code) return@map entry
             val output = byId[entry.id] ?: return@map entry
             val sourceResult = entry.sourceResult()
             val sourceLanguage = entry.sourceLanguage()
@@ -333,25 +423,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
 
             changed = true
+            val translatedResult = sourceResult.copy(
+                items = items.mapIndexed { index, item ->
+                    item.copy(name = output.names[index].ifBlank { item.name })
+                },
+                note = output.note.ifBlank { sourceResult.note }
+            )
             entry.copy(
                 language = target.code,
                 originalResult = entry.originalResult ?: sourceResult,
                 originalLanguage = entry.originalLanguage.ifBlank { sourceLanguage },
-                result = sourceResult.copy(
-                    items = items.mapIndexed { index, item ->
-                        item.copy(name = output.names[index].ifBlank { item.name })
-                    },
-                    note = output.note.ifBlank { sourceResult.note }
-                )
+                result = translatedResult,
+                translations = entry.translations + (target.code to translatedResult)
             )
         }
 
         if (changed) {
             history = updated
             historyStore.save(updated)
-            val viewId = currentHistoryViewId
-            if (viewId != null && state.historyView) {
-                updated.firstOrNull { it.id == viewId }?.let { entry ->
+            val activeId = if (state.historyView) currentHistoryViewId else currentHistoryId
+            if (activeId != null) {
+                updated.firstOrNull { it.id == activeId }?.let { entry ->
                     state = state.copy(result = entry.result, photoCount = entry.photoCount)
                 }
             }

@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PhotoCamera
@@ -65,8 +66,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
+import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -78,11 +82,17 @@ fun ResultScreen(
     historyView: Boolean = false,
     onAddText: (String) -> Unit,
     onAnother: () -> Unit,
-    onHome: () -> Unit
+    onHome: () -> Unit,
+    onRepeat: () -> Unit = {},
+    onUpdateItem: (Int, String, Double) -> Unit = { _, _, _ -> },
+    onDeleteItem: (Int) -> Unit = {},
+    onAddItem: (String, Double, Double) -> Unit = { _, _, _ -> }
 ) {
     val strings = LocalStrings.current
     var showAddMenu by remember { mutableStateOf(false) }
     var showAddText by remember { mutableStateOf(false) }
+    var showAddItem by remember { mutableStateOf(false) }
+    var editIndex by remember { mutableStateOf<Int?>(null) }
 
     val scaleMax = max(
         50.0,
@@ -227,8 +237,9 @@ fun ResultScreen(
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 6.dp)
                         )
-                        result.items.forEach { item ->
+                        result.items.forEachIndexed { index, item ->
                             ListItem(
+                                modifier = Modifier.clickable { editIndex = index },
                                 headlineContent = {
                                     Text(
                                         text = item.name.ifBlank { strings.component },
@@ -250,11 +261,20 @@ fun ResultScreen(
                                     )
                                 },
                                 trailingContent = {
-                                    Text(
-                                        text = strings.grams(formatGrams(item.carbsG)),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = strings.grams(formatGrams(item.carbsG)),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Icon(
+                                            imageVector = Icons.Rounded.Edit,
+                                            contentDescription = strings.editComponent,
+                                            tint = GeminiMuted,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
                                 },
                                 colors = ListItemDefaults.colors(
                                     containerColor = Color.Transparent
@@ -284,6 +304,22 @@ fun ResultScreen(
                             )
                         }
                     }
+                }
+
+                TextButton(
+                    onClick = { showAddItem = true },
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = strings.addComponent,
+                        style = MaterialTheme.typography.labelLarge
+                    )
                 }
 
                 if (result.note.isNotBlank()) {
@@ -339,27 +375,56 @@ fun ResultScreen(
                     .padding(horizontal = 20.dp, vertical = 12.dp)
             ) {
                 if (historyView) {
-                    Button(
-                        onClick = onHome,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp),
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = GeminiButton,
-                            contentColor = OnGeminiButton
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = strings.home,
-                            style = MaterialTheme.typography.titleMedium
-                        )
+                        Button(
+                            onClick = onRepeat,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(56.dp),
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = GeminiButton,
+                                contentColor = OnGeminiButton
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(19.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = strings.repeat,
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1
+                            )
+                        }
+                        Button(
+                            onClick = onHome,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(56.dp),
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = GeminiSurfaceVariant,
+                                contentColor = GeminiText
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = null,
+                                modifier = Modifier.size(19.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = strings.home,
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1
+                            )
+                        }
                     }
                 } else {
                     Row(
@@ -505,7 +570,224 @@ fun ResultScreen(
             }
         )
     }
+
+    val editItem = editIndex?.let { result.items.getOrNull(it) }
+    if (editItem != null) {
+        var editName by remember(editIndex, editItem.name) { mutableStateOf(editItem.name) }
+        var editGrams by remember(editIndex, editItem.grams) {
+            mutableStateOf(editableGrams(editItem.grams))
+        }
+        val gramsValue = editGrams.toDoubleOrNull()
+        val previewCarbs = editItem.carbsPer100g * (gramsValue ?: 0.0) / 100.0
+        AlertDialog(
+            onDismissRequest = { editIndex = null },
+            containerColor = GeminiSurface,
+            title = {
+                Text(
+                    text = strings.editComponent,
+                    color = GeminiText
+                )
+            },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = editName,
+                        onValueChange = { editName = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(strings.componentName) },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = GeminiSurfaceVariant.copy(alpha = 0.4f),
+                            unfocusedContainerColor = GeminiSurfaceVariant.copy(alpha = 0.4f),
+                            focusedBorderColor = GeminiBlue,
+                            unfocusedBorderColor = GeminiOutline,
+                            cursorColor = GeminiBlue,
+                            focusedTextColor = GeminiText,
+                            unfocusedTextColor = GeminiText
+                        )
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = editGrams,
+                        onValueChange = { value ->
+                            editGrams = value
+                                .filter { it.isDigit() || it == '.' || it == ',' }
+                                .replace(',', '.')
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(strings.gramsLabel) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = GeminiSurfaceVariant.copy(alpha = 0.4f),
+                            unfocusedContainerColor = GeminiSurfaceVariant.copy(alpha = 0.4f),
+                            focusedBorderColor = GeminiBlue,
+                            unfocusedBorderColor = GeminiOutline,
+                            cursorColor = GeminiBlue,
+                            focusedTextColor = GeminiText,
+                            unfocusedTextColor = GeminiText
+                        )
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "≈ ${strings.grams(formatGrams(previewCarbs))}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = GeminiMuted
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    TextButton(
+                        onClick = {
+                            val index = editIndex
+                            if (index != null) {
+                                onDeleteItem(index)
+                                editIndex = null
+                            }
+                        },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                    ) {
+                        Text(
+                            text = strings.delete,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val index = editIndex
+                        if (index != null) {
+                            onUpdateItem(index, editName.trim(), gramsValue ?: 0.0)
+                            editIndex = null
+                        }
+                    },
+                    enabled = editName.isNotBlank() && gramsValue != null && gramsValue > 0.0
+                ) {
+                    Text(strings.save)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editIndex = null }) {
+                    Text(strings.cancel)
+                }
+            }
+        )
+    }
+
+    if (showAddItem) {
+        var addName by remember { mutableStateOf("") }
+        var addGrams by remember { mutableStateOf("") }
+        var addPer100 by remember { mutableStateOf("") }
+        val gramsValue = addGrams.toDoubleOrNull()
+        val per100Value = addPer100.toDoubleOrNull()
+        val previewCarbs = (per100Value ?: 0.0) * (gramsValue ?: 0.0) / 100.0
+        AlertDialog(
+            onDismissRequest = { showAddItem = false },
+            containerColor = GeminiSurface,
+            title = {
+                Text(
+                    text = strings.addComponent,
+                    color = GeminiText
+                )
+            },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = addName,
+                        onValueChange = { addName = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(strings.componentName) },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = GeminiSurfaceVariant.copy(alpha = 0.4f),
+                            unfocusedContainerColor = GeminiSurfaceVariant.copy(alpha = 0.4f),
+                            focusedBorderColor = GeminiBlue,
+                            unfocusedBorderColor = GeminiOutline,
+                            cursorColor = GeminiBlue,
+                            focusedTextColor = GeminiText,
+                            unfocusedTextColor = GeminiText
+                        )
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = addGrams,
+                        onValueChange = { value ->
+                            addGrams = value
+                                .filter { it.isDigit() || it == '.' || it == ',' }
+                                .replace(',', '.')
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(strings.gramsLabel) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = GeminiSurfaceVariant.copy(alpha = 0.4f),
+                            unfocusedContainerColor = GeminiSurfaceVariant.copy(alpha = 0.4f),
+                            focusedBorderColor = GeminiBlue,
+                            unfocusedBorderColor = GeminiOutline,
+                            cursorColor = GeminiBlue,
+                            focusedTextColor = GeminiText,
+                            unfocusedTextColor = GeminiText
+                        )
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = addPer100,
+                        onValueChange = { value ->
+                            addPer100 = value
+                                .filter { it.isDigit() || it == '.' || it == ',' }
+                                .replace(',', '.')
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(strings.carbsPer100gLabel) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = GeminiSurfaceVariant.copy(alpha = 0.4f),
+                            unfocusedContainerColor = GeminiSurfaceVariant.copy(alpha = 0.4f),
+                            focusedBorderColor = GeminiBlue,
+                            unfocusedBorderColor = GeminiOutline,
+                            cursorColor = GeminiBlue,
+                            focusedTextColor = GeminiText,
+                            unfocusedTextColor = GeminiText
+                        )
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "≈ ${strings.grams(formatGrams(previewCarbs))}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = GeminiMuted
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onAddItem(
+                            addName.trim(),
+                            gramsValue ?: 0.0,
+                            per100Value ?: 0.0
+                        )
+                        showAddItem = false
+                    },
+                    enabled = addName.isNotBlank() &&
+                        gramsValue != null && gramsValue > 0.0 &&
+                        per100Value != null && per100Value >= 0.0
+                ) {
+                    Text(strings.add)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddItem = false }) {
+                    Text(strings.cancel)
+                }
+            }
+        )
+    }
 }
+
+private fun editableGrams(value: Double): String =
+    if (value % 1.0 == 0.0) value.toInt().toString() else "%.1f".format(Locale.US, value)
 
 @Composable
 private fun AddOption(

@@ -2,6 +2,9 @@ package com.carbsnap.app
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 
@@ -54,6 +57,22 @@ interface Strings {
     val clear: String
     val history: String
     val historyTranslating: String
+    val more: String
+    val editComponent: String
+    val addComponent: String
+    val componentName: String
+    val gramsLabel: String
+    val carbsPer100gLabel: String
+    val delete: String
+    val repeat: String
+    val deleteEntryTitle: String
+    val deleteEntryText: String
+    val cameraTipTitle: String
+    val cameraTipText: String
+    val gotIt: String
+    val today: String
+    val yesterday: String
+    fun historyDay(timestamp: Long): String
 
     val headline: String
     val inputPlaceholder: String
@@ -75,6 +94,7 @@ interface Strings {
     fun grams(value: String): String
     fun range(min: String, max: String): String
     fun historyDate(timestamp: Long): String
+    fun historyTime(timestamp: Long): String
 
     val languageLabel: String
     val systemLanguage: String
@@ -148,6 +168,34 @@ object RussianStrings : Strings {
     override val clear = "Очистить"
     override val history = "История"
     override val historyTranslating = "Перевожу историю…"
+    override val more = "Ещё"
+    override val editComponent = "Редактировать компонент"
+    override val addComponent = "Добавить компонент"
+    override val componentName = "Название"
+    override val gramsLabel = "Граммы"
+    override val carbsPer100gLabel = "Углеводы на 100 г"
+    override val delete = "Удалить"
+    override val repeat = "Повторить"
+    override val deleteEntryTitle = "Удалить запись?"
+    override val deleteEntryText = "Запись исчезнет из истории."
+    override val cameraTipTitle = "Для точного расчёта"
+    override val cameraTipText = "Снимай сверху, чтобы были видны все продукты. Положи рядом вилку или ладонь для масштаба."
+    override val gotIt = "Понятно"
+    override val today = "Сегодня"
+    override val yesterday = "Вчера"
+    override fun historyDay(timestamp: Long): String {
+        val zone = ZoneId.systemDefault()
+        val date = Instant.ofEpochMilli(timestamp).atZone(zone).toLocalDate()
+        val todayDate = LocalDate.now(zone)
+        return when (date) {
+            todayDate -> today
+            todayDate.minusDays(1) -> yesterday
+            else -> {
+                val pattern = if (date.year == todayDate.year) "d MMMM" else "d MMMM yyyy"
+                SimpleDateFormat(pattern, Locale.forLanguageTag("ru")).format(Date(timestamp))
+            }
+        }
+    }
 
     override val headline = "Сколько углеводов?"
     override val inputPlaceholder = "Опиши, что съел"
@@ -170,6 +218,8 @@ object RussianStrings : Strings {
     override fun range(min: String, max: String) = "диапазон $min–$max г"
     override fun historyDate(timestamp: Long): String =
         SimpleDateFormat("d MMM, HH:mm", Locale.forLanguageTag("ru")).format(Date(timestamp))
+    override fun historyTime(timestamp: Long): String =
+        SimpleDateFormat("HH:mm", Locale.forLanguageTag("ru")).format(Date(timestamp))
 
     override val languageLabel = "Язык"
     override val systemLanguage = "Системный"
@@ -247,6 +297,34 @@ object EnglishStrings : Strings {
     override val clear = "Clear"
     override val history = "History"
     override val historyTranslating = "Translating history…"
+    override val more = "More"
+    override val editComponent = "Edit component"
+    override val addComponent = "Add component"
+    override val componentName = "Name"
+    override val gramsLabel = "Grams"
+    override val carbsPer100gLabel = "Carbs per 100 g"
+    override val delete = "Delete"
+    override val repeat = "Repeat"
+    override val deleteEntryTitle = "Delete entry?"
+    override val deleteEntryText = "This entry will be removed from history."
+    override val cameraTipTitle = "For a better estimate"
+    override val cameraTipText = "Shoot from above so all food is visible. Put a fork or your hand next to it for scale."
+    override val gotIt = "Got it"
+    override val today = "Today"
+    override val yesterday = "Yesterday"
+    override fun historyDay(timestamp: Long): String {
+        val zone = ZoneId.systemDefault()
+        val date = Instant.ofEpochMilli(timestamp).atZone(zone).toLocalDate()
+        val todayDate = LocalDate.now(zone)
+        return when (date) {
+            todayDate -> today
+            todayDate.minusDays(1) -> yesterday
+            else -> {
+                val pattern = if (date.year == todayDate.year) "d MMMM" else "d MMMM yyyy"
+                SimpleDateFormat(pattern, Locale.forLanguageTag("en")).format(Date(timestamp))
+            }
+        }
+    }
 
     override val headline = "How many carbs?"
     override val inputPlaceholder = "Describe what you ate"
@@ -271,6 +349,8 @@ object EnglishStrings : Strings {
     override fun range(min: String, max: String) = "Range $min–$max g"
     override fun historyDate(timestamp: Long): String =
         SimpleDateFormat("d MMM, HH:mm", Locale.forLanguageTag("en")).format(Date(timestamp))
+    override fun historyTime(timestamp: Long): String =
+        SimpleDateFormat("HH:mm", Locale.forLanguageTag("en")).format(Date(timestamp))
 
     override val languageLabel = "Language"
     override val systemLanguage = "System"

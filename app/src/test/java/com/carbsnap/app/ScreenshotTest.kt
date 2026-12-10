@@ -74,7 +74,7 @@ class ScreenshotTest {
                             history = listOf(
                                 HistoryEntry(
                                     id = "1",
-                                    createdAt = 1733660400000,
+                                    createdAt = 1796732400000,
                                     result = CarbResult(
                                         items = listOf(
                                             CarbItem(bar, 60.0, 37.0),
@@ -90,7 +90,7 @@ class ScreenshotTest {
                                 ),
                                 HistoryEntry(
                                     id = "2",
-                                    createdAt = 1733574000000,
+                                    createdAt = 1796646000000,
                                     result = CarbResult(
                                         items = listOf(
                                             CarbItem(oatmeal, 250.0, 30.0)

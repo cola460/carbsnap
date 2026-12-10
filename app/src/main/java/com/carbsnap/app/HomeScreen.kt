@@ -22,13 +22,17 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +42,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +55,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.math.roundToInt
 
 @Composable
@@ -60,6 +68,8 @@ fun HomeScreen(
     history: List<HistoryEntry>,
     onHistoryClick: (HistoryEntry) -> Unit,
     onClearHistory: () -> Unit,
+    onDeleteHistory: (String) -> Unit = {},
+    onRepeatHistory: (HistoryEntry) -> Unit = {},
     historyTranslating: Boolean = false,
     historyTranslationFailed: Boolean = false,
     onRetryHistoryTranslation: () -> Unit = {}
@@ -67,6 +77,7 @@ fun HomeScreen(
     val strings = LocalStrings.current
     var text by rememberSaveable { mutableStateOf("") }
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<HistoryEntry?>(null) }
 
     Scaffold(containerColor = Color.Transparent) { padding ->
         Column(
@@ -232,13 +243,35 @@ fun HomeScreen(
                     }
                 }
                 Spacer(Modifier.height(4.dp))
-                history.forEach { entry ->
-                    HistoryRow(
-                        entry = entry,
-                        strings = strings,
-                        onClick = { onHistoryClick(entry) }
-                    )
-                    Spacer(Modifier.height(8.dp))
+                history.groupBy { dayKey(it.createdAt) }.forEach { (_, entries) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = strings.historyDay(entries.first().createdAt),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = GeminiMuted,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = strings.grams(historyGrams(entries.sumOf { it.result.totalCarbsG })),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = GeminiText
+                        )
+                    }
+                    entries.forEach { entry ->
+                        HistoryRow(
+                            entry = entry,
+                            strings = strings,
+                            onClick = { onHistoryClick(entry) },
+                            onRepeat = { onRepeatHistory(entry) },
+                            onDelete = { pendingDelete = entry }
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
                 }
             }
 
@@ -282,14 +315,54 @@ fun HomeScreen(
             }
         )
     }
+
+    pendingDelete?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            containerColor = GeminiSurface,
+            title = {
+                Text(
+                    text = strings.deleteEntryTitle,
+                    color = GeminiText
+                )
+            },
+            text = {
+                Text(
+                    text = strings.deleteEntryText,
+                    color = GeminiMuted
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDelete = null
+                        onDeleteHistory(entry.id)
+                    }
+                ) {
+                    Text(
+                        text = strings.delete,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) {
+                    Text(strings.cancel)
+                }
+            }
+        )
+    }
 }
 
 @Composable
 private fun HistoryRow(
     entry: HistoryEntry,
     strings: Strings,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onRepeat: () -> Unit,
+    onDelete: () -> Unit
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -331,12 +404,59 @@ private fun HistoryRow(
             )
         }
         Spacer(Modifier.width(4.dp))
-        Icon(
-            imageVector = Icons.Rounded.ChevronRight,
-            contentDescription = null,
-            tint = GeminiMuted,
-            modifier = Modifier.size(18.dp)
-        )
+        Box {
+            IconButton(
+                onClick = { menuOpen = true },
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.MoreVert,
+                    contentDescription = strings.more,
+                    tint = GeminiMuted,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            DropdownMenu(
+                expanded = menuOpen,
+                onDismissRequest = { menuOpen = false }
+            ) {
+                DropdownMenuItem(
+                    text = {
+                        Text(strings.repeat)
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = null,
+                            tint = GeminiMuted
+                        )
+                    },
+                    onClick = {
+                        menuOpen = false
+                        onRepeat()
+                    }
+                )
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = strings.delete,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    },
+                    onClick = {
+                        menuOpen = false
+                        onDelete()
+                    }
+                )
+            }
+        }
     }
 }
 
@@ -344,9 +464,10 @@ private fun HistoryEntry.historySubtitle(strings: Strings): String {
     val source = when {
         photoCount > 1 -> strings.photos(photoCount)
         photoCount == 1 -> strings.photo
-        else -> strings.text
+        !text.isNullOrBlank() -> strings.text
+        else -> strings.calculation
     }
-    return "$source · ${strings.historyDate(createdAt)}"
+    return "$source · ${strings.historyTime(createdAt)}"
 }
 
 private fun historyGrams(value: Double): String {
@@ -354,3 +475,6 @@ private fun historyGrams(value: Double): String {
     if (value < 1.0) return "<1"
     return value.roundToInt().toString()
 }
+
+private fun dayKey(timestamp: Long): LocalDate =
+    Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()).toLocalDate()

@@ -185,7 +185,11 @@ private fun CarbSnapContent(vm: MainViewModel) {
                 historyView = state.historyView,
                 onAddText = { text -> vm.analyzeText(text, append = true) },
                 onAnother = { openCamera(append = true) },
-                onHome = { vm.reset() }
+                onHome = { vm.reset() },
+                onRepeat = { vm.repeatHistory() },
+                onUpdateItem = { index, name, grams -> vm.updateItem(index, name, grams) },
+                onDeleteItem = { index -> vm.deleteItem(index) },
+                onAddItem = { name, grams, per100 -> vm.addItem(name, grams, per100) }
             )
 
             else -> HomeScreen(
@@ -195,6 +199,8 @@ private fun CarbSnapContent(vm: MainViewModel) {
                 history = vm.history,
                 onHistoryClick = { vm.openHistory(it) },
                 onClearHistory = { vm.clearHistory() },
+                onDeleteHistory = { id -> vm.deleteHistory(id) },
+                onRepeatHistory = { entry -> vm.repeatHistory(entry) },
                 historyTranslating = vm.historyTranslating,
                 historyTranslationFailed = vm.historyTranslationFailed,
                 onRetryHistoryTranslation = {

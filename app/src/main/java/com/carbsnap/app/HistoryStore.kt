@@ -16,7 +16,8 @@ data class HistoryEntry(
     val text: String? = null,
     val language: String = "",
     val originalResult: CarbResult? = null,
-    val originalLanguage: String = ""
+    val originalLanguage: String = "",
+    val translations: Map<String, CarbResult> = emptyMap()
 ) {
     fun title(strings: Strings): String {
         val items = result.items.filter { it.name.isNotBlank() }
@@ -75,6 +76,14 @@ fun HistoryEntry.sourceResult(): CarbResult = originalResult ?: result
 fun HistoryEntry.sourceLanguage(): String {
     if (originalResult != null && originalLanguage.isNotBlank()) return originalLanguage
     return effectiveLanguage()
+}
+
+fun HistoryEntry.resultFor(target: Language): Pair<CarbResult, Language> {
+    translations[target.code]?.let { return it to target }
+    if (originalResult != null && originalLanguage == target.code) {
+        return originalResult to target
+    }
+    return result to languageFromCode(effectiveLanguage())
 }
 
 private val GRAMS_IN_NAME = Regex("""\d+\s*(грамм|гр|г|g)\b""", RegexOption.IGNORE_CASE)
